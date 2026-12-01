@@ -63,7 +63,7 @@ async function command(client,db,user,body,key) {
         const existing=input.payment_id?await db.collection('payments').findOne({payment_id:id(input.payment_id)},opts):null;
         if(input.payment_id&&!existing)fail('Payment not found.',404);
         if(existing&&existing._version!==input._version)fail('This payment changed. Reload before editing.',409);
-        const orderId=existing?.order_id??id(input.order_id,'Order');
+        const orderId=existing?.order_id??(order&&!body.order.order_id?order.order_id:id(input.order_id,'Order'));
         if(existing&&input.order_id!==undefined&&input.order_id!==existing.order_id)fail('A payment cannot be moved to another order.');
         if(order&&body.order.order_id&&order.order_id!==orderId)fail('Order and payment must refer to the same order.');
         const linked=await db.collection('orders').findOne({order_id:orderId},opts);

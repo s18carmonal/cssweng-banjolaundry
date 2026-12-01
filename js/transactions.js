@@ -173,7 +173,6 @@
   }
 
   function renderRows() {
-    renderOrderHistory();
     const payments = matchingPayments();
     const totalPages = Math.max(1, Math.ceil(payments.length / PAGE_SIZE));
     state.page = Math.max(1, Math.min(state.page, totalPages));

@@ -50,11 +50,6 @@
         </label>
         <button class="text-button hidden" id="resetTransactionFilters" type="button">Clear filters</button>
       </div>
-    <section class="panel order-history-panel" aria-labelledby="orderHistoryTitle">
-      <header class="panel-header"><div class="panel-heading"><h2 id="orderHistoryTitle">Order history</h2><p>All customer orders, including those with no payment yet.</p></div></header>
-      <div class="table-container" tabindex="0" role="region" aria-label="Customer order history"><table class="workspace-table"><thead>${workspace.orderTableHead({ balance: true })}</thead><tbody id="accountOrderRows"></tbody></table><div class="empty-state hidden" id="accountOrderEmpty" role="status"><strong>No matching orders</strong><p>Choose another customer or clear the history search.</p></div></div>
-      <footer class="table-footer"><p id="accountOrderResults" aria-live="polite"></p><nav class="pagination" id="accountOrderPagination" aria-label="Customer order history pages"></nav></footer>
-    </section>
     <section class="panel" aria-labelledby="paymentHistoryTitle">
       <header class="panel-header">
         <div class="panel-heading">

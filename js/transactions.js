@@ -167,7 +167,7 @@
   function renderOrderHistory() {
     const query = state.search.trim().toLowerCase();
     const orders = workspace.getOrders().filter(customerMatches).filter((order)=>inPeriod(order.order_date)).filter((order) =>
-      `${order.order_number} ${workspace.getCustomerName(order.customer_id)} ${workspace.getService(order.service_id).service_name`.toLowerCase().includes(query));
+      `${order.order_number} ${workspace.getCustomerName(order.customer_id)} ${workspace.getService(order.service_id).service_name}`.toLowerCase().includes(query));
     const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
     state.orderPage = Math.min(state.orderPage, totalPages);
     const start = (state.orderPage - 1) * PAGE_SIZE;

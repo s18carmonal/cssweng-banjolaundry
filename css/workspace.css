@@ -323,3 +323,13 @@ a, select, summary { cursor: pointer; }
 #quickAddCustomerFields > .modal-actions > button {
   flex: 0 0 auto;
 }
+
+/* Transactions page financial reconciliation widgets */
+#transactionsPage #transactionSummary { grid-template-columns: repeat(4, minmax(0,1fr)); }
+#transactionsPage .payment-method-breakdown { display:grid; gap:14px; padding:16px; }
+#transactionsPage .payment-method-label { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:6px; }
+#transactionsPage .payment-method-track { height:9px; border-radius:999px; background:var(--border); overflow:hidden; }
+#transactionsPage .payment-method-track span { display:block; height:100%; background:var(--accent); border-radius:999px; }
+#transactionsPage #unpaidOrderRows td { vertical-align:middle; }
+@media(max-width:900px){#transactionsPage #transactionSummary{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:600px){#transactionsPage #transactionSummary{grid-template-columns:1fr;}}

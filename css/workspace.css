@@ -333,3 +333,19 @@ a, select, summary { cursor: pointer; }
 #transactionsPage #unpaidOrderRows td { vertical-align:middle; }
 @media(max-width:900px){#transactionsPage #transactionSummary{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:600px){#transactionsPage #transactionSummary{grid-template-columns:1fr;}}
+
+/* Transactions order archive: archival, timeline-inspired records rather than overview-style tables. */
+.tx-archive-list { display:flex; flex-direction:column; gap:10px; padding:0 18px 18px; }
+.tx-archive-month { padding:10px 2px 5px; color:var(--text-secondary); font-size:.78rem; font-weight:750; letter-spacing:.07em; text-transform:uppercase; border-bottom:1px solid var(--border); }
+.tx-archive-entry { display:grid; grid-template-columns:minmax(125px,175px) minmax(0,1fr) auto; align-items:center; gap:18px; padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--surface-soft); }
+.tx-archive-date { display:flex; flex-direction:column; gap:5px; }
+.tx-archive-day { font-weight:700; color:var(--text-primary); }
+.tx-archive-id { font-family:monospace; font-size:.82rem; color:var(--text-muted); }
+.tx-archive-main h3 { margin:0 0 4px; font-size:.98rem; color:var(--text-primary); }
+.tx-archive-main p { margin:0; font-size:.84rem; color:var(--text-secondary); }
+.tx-archive-meta { display:flex; flex-wrap:wrap; gap:12px; margin-top:9px; font-size:.82rem; color:var(--text-secondary); }
+.tx-archive-meta strong { color:var(--text-primary); }
+.tx-archive-due,.tx-archive-due strong { color:var(--warning)!important; }
+.tx-archive-settled { color:var(--success); font-weight:700; }
+.tx-archive-view { white-space:nowrap; }
+@media(max-width:760px) { .tx-archive-entry { grid-template-columns:1fr; gap:10px; } .tx-archive-view { justify-self:start; } .tx-archive-meta { gap:8px; } }

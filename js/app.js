@@ -435,6 +435,16 @@
     showToast('Customer added successfully.');
   }
 
+
+  function quickAddCustomer(firstName, lastName) {
+    const customer = { id: Math.max(9999, ...state.customers.map((item) => item.id), ...state.changes.deleted) + 1, firstName, lastName, phone: '', orders: 0, totalSpent: 0, created_at: window.LaundryWorkspace.localDate().replace('T', ' '), isSample: false };
+    state.changes.added.unshift(customer);
+    if (!saveChanges()) { state.changes.added.shift(); return null; }
+    refreshCustomers();
+    renderAll();
+    return customer;
+  }
+
   function openCustomerDetails(customerId) {
     const customer = getCustomer(customerId);
     if (!customer) return;
@@ -681,7 +691,7 @@
 
   initialize();
   window.LaundryApp = {
-    getCustomers: () => state.customers,
+    getCustomers: () => state.customers, quickAddCustomer,
     getCustomerRecords: () => state.customers.map(customerRecord), resolveCustomerId,
     refresh: renderAll,
     icon, escape: escapeHTML, showToast, closeDetails,

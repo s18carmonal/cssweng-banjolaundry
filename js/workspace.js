@@ -128,6 +128,7 @@
   }
   function openCreateOrder() {
     $('orderForm').reset();
+    $('quickAddCustomerFields').classList.add('hidden');$('orderPaidMethodField').classList.add('hidden');
     $('orderCustomer').innerHTML = '<option value="">Select a customer</option>' + app.getCustomers().map((customer) =>
       `<option value="${app.escape(customer.id)}">${app.escape(`${customer.firstName} ${customer.lastName}${customer.phone ? ' - ' + customer.phone : ''}`)}</option>`).join('');
     window.LaundryCustomerCombobox.enhanceSelect($('orderCustomer'));
@@ -203,10 +204,11 @@
     <div class="modal-overlay hidden" id="orderOverlay">
       <section class="modal order-modal" role="dialog" aria-modal="true" aria-labelledby="orderFormTitle" aria-describedby="orderDemoNote">
         <header class="modal-header"><div><span class="eyebrow">LAUNDRY ORDER</span><h2 id="orderFormTitle">Create order</h2></div><button type="button" class="icon-button" data-close="orderOverlay" aria-label="Close create order">${app.icon('x')}</button></header>
-        <p class="dialog-description" id="orderDemoNote">Add a laundry order to this demo workspace. No payment is collected.</p>
+        <p class="dialog-description" id="orderDemoNote">Add a laundry order to this workspace.</p>
         <form id="orderForm" novalidate>
           <div class="form-grid">
-            <label class="form-field full-width">Customer <select id="orderCustomer" required aria-describedby="orderError"></select></label>
+            <div class="form-field full-width order-customer-field"><label for="orderCustomer">Customer</label><select id="orderCustomer" required aria-describedby="orderError"></select><button type="button" class="secondary-button" id="quickAddCustomerToggle">+ Quick add customer</button></div>
+            <div class="form-grid full-width hidden" id="quickAddCustomerFields"><label class="form-field">First name<input id="quickCustomerFirst" maxlength="30"></label><label class="form-field">Last name<input id="quickCustomerLast" maxlength="30"></label><div class="modal-actions full-width"><button type="button" class="secondary-button" id="quickCustomerCancel">Cancel</button><button type="button" class="secondary-button" id="quickCustomerSave">Add customer</button></div></div>
             <label class="form-field full-width">Service <select id="orderService">${Object.entries(services).map(([id, service]) => `<option value="${id}">${service.service_name} · ${money(service.unit_price)} ${service.pricing_unit}</option>`).join('')}</select></label>
             <label class="form-field">Weight (kg)<input id="orderWeight" type="number" min="0.01" max="999.99" step="0.01" value="1" aria-describedby="orderError"></label>
             <label class="form-field hidden" id="orderLoadsField">Number of loads<input id="orderLoads" type="number" min="1" max="1000" step="1" value="1" aria-describedby="orderError"></label>
@@ -214,6 +216,7 @@
             <label class="form-field">Date placed<input id="orderDate" type="datetime-local" required aria-describedby="orderError"></label>
             <label class="form-field">Estimated completion (optional)<input id="orderCompletion" type="datetime-local" aria-describedby="orderError"></label>
           </div>
+          <section class="settlement-box order-paid-box"><label class="settlement-choice"><input type="checkbox" id="orderPaid"><span>Paid</span></label><div class="form-field hidden" id="orderPaidMethodField"><label for="orderPaidMethod">Payment method</label><select id="orderPaidMethod"><option>Cash</option><option>GCash</option><option>Card</option><option>Bank transfer</option></select></div></section>
           <div class="order-calculation" aria-live="polite"><div><span>Service rate</span><strong id="orderRate"></strong></div><div><span>Subtotal</span><strong id="orderSubtotal"></strong></div><div class="calculation-total"><span>Total amount</span><strong id="orderTotal"></strong></div></div>
           <p class="form-error hidden" id="orderError" role="alert"></p>
           <div class="modal-actions"><button type="button" class="secondary-button" data-close="orderOverlay">Cancel</button><button type="submit" class="primary-button signature-action">${app.icon('plus')} Create order</button></div>
@@ -267,6 +270,22 @@
   document.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay hidden" id="orderInfoOverlay"><section class="modal order-modal" role="dialog" aria-modal="true" aria-labelledby="orderInfoTitle"><header class="modal-header"><div><span class="eyebrow">ORDER DETAILS</span><h2 id="orderInfoTitle"></h2></div><button type="button" class="icon-button" data-close="orderInfoOverlay" aria-label="Close order details">${app.icon('x')}</button></header><dl class="detail-fields" id="orderInfoFields"></dl><div class="modal-actions"><button class="secondary-button" type="button" data-close="orderInfoOverlay">Close</button></div></section></div>`);
 
   ['orderService', 'orderWeight', 'orderLoads', 'orderDiscount'].forEach((id) => $(id).addEventListener('input', calculate));
+  $('quickAddCustomerToggle').addEventListener('click',()=>{$('quickAddCustomerFields').classList.remove('hidden');$('quickCustomerFirst').focus();});
+  $('quickCustomerCancel').addEventListener('click',()=>{$('quickAddCustomerFields').classList.add('hidden');$('quickCustomerFirst').value='';$('quickCustomerLast').value='';});
+  $('quickCustomerSave').addEventListener('click',async()=>{
+    const first=$('quickCustomerFirst').value.trim(),last=$('quickCustomerLast').value.trim();
+    if(!first||!last||first.length>30||last.length>30){return orderError('Enter first and last names (up to 30 characters).','quickCustomerFirst');}
+    try{
+      let customer;
+      if(window.LaundryBackend){const record=await window.LaundryBackend.request('/api/customers',{method:'POST',body:{first_name:first,last_name:last,contact_number:null}});window.LaundryBackend.data.customers=[record,...window.LaundryBackend.data.customers];window.LaundryApp.refresh();customer=window.LaundryApp.getCustomers().find(c=>c.id===Number(record.customer_id));}
+      else customer=window.LaundryApp.quickAddCustomer(first,last);
+      if(!customer)return orderError('Customer could not be saved.','quickCustomerFirst');
+      $('orderCustomer').innerHTML='<option value="">Select a customer</option>'+app.getCustomers().map(c=>`<option value="${app.escape(c.id)}">${app.escape(`${c.firstName} ${c.lastName}${c.phone?' - '+c.phone:''}`)}</option>`).join('');
+      $('orderCustomer').value=String(customer.id);window.LaundryCustomerCombobox.enhanceSelect($('orderCustomer'));
+      $('quickAddCustomerFields').classList.add('hidden');$('quickCustomerFirst').value='';$('quickCustomerLast').value='';app.showToast('Customer added and selected.');
+    }catch(error){orderError(error.message||'Customer could not be saved.','quickCustomerFirst');}
+  });
+  $('orderPaid').addEventListener('change',()=> $('orderPaidMethodField').classList.toggle('hidden',!$('orderPaid').checked));
   $('orderForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = $('orderForm');
@@ -284,9 +303,11 @@
     const year = $('orderDate').value.slice(0, 4);
     const number = `ORD-${year}-${String(id).padStart(3, '0')}`;
     const order = { order_id: id, order_number: number, customer_id: customerId, service_id: Number($('orderService').value), order_date: $('orderDate').value.replace('T', ' '), estimated_completion: $('orderCompletion').value.replace('T', ' ') || null, created_by: currentUser.user_id, weight, ...(online?{loads}:{}), subtotal, discount, total_amount: total, order_status: 'Pending' };
-    if (!await window.LaundryPersistence.withBusy(form,()=>persist([order, ...orders]))) return orderError(persistenceError || 'Browser storage is unavailable. Your order was not saved.');
+    let nextPayments=payments;
+    if($('orderPaid').checked)nextPayments=[...payments,{payment_id:Math.max(0,...payments.map(payment=>payment.payment_id))+1,order_id:id,received_by:currentUser.user_id,payment_date:order.order_date,amount_paid:total,payment_method:$('orderPaidMethod').value,payment_status:'Paid',reference_number:null}];
+    if (!await window.LaundryPersistence.withBusy(form,()=>persistLedger([order,...orders],nextPayments))) return orderError(persistenceError || 'Browser storage is unavailable. Your order was not saved.');
     closeDialog('orderOverlay');
-    app.showToast(`${online ? orders.find((record)=>record.order_id===online.data.mutation.order_id).order_number : number} created.`);
+    app.showToast(`${online ? (online.data.orders.find(record=>record.order_id===online.data.mutation.order_id)?.order_number || number) : number} created${$('orderPaid').checked ? ' and payment recorded' : ''}.`);
   });
   function refreshSettlement() {
     const order = orders.find((item) => item.order_id === editedOrder);

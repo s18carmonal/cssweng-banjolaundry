@@ -50,10 +50,11 @@
         </label>
         <button class="text-button hidden" id="resetTransactionFilters" type="button">Clear filters</button>
       </div>
-    <section class="panel order-history-panel" aria-labelledby="orderHistoryTitle">
-      <header class="panel-header"><div class="panel-heading"><h2 id="orderHistoryTitle">Order history</h2><p>All customer orders, including those with no payment yet.</p></div></header>
-      <div class="table-container" tabindex="0" role="region" aria-label="Customer order history"><table class="workspace-table"><thead>${workspace.orderTableHead({ balance: true })}</thead><tbody id="accountOrderRows"></tbody></table><div class="empty-state hidden" id="accountOrderEmpty" role="status"><strong>No matching orders</strong><p>Choose another customer or clear the history search.</p></div></div>
-      <footer class="table-footer"><p id="accountOrderResults" aria-live="polite"></p><nav class="pagination" id="accountOrderPagination" aria-label="Customer order history pages"></nav></footer>
+    <section class="panel order-history-panel tx-archive-panel" aria-labelledby="orderHistoryTitle">
+      <header class="panel-header"><div class="panel-heading"><h2 id="orderHistoryTitle">Order archive</h2><p>A chronological record of customer orders, preserved for reference.</p></div></header>
+      <div class="tx-archive-list" id="accountOrderRows" role="list" aria-label="Archived orders"></div>
+      <div class="empty-state hidden" id="accountOrderEmpty" role="status"><strong>No matching archived orders</strong><p>Choose another customer or clear the history search.</p></div>
+      <footer class="table-footer"><p id="accountOrderResults" aria-live="polite"></p><nav class="pagination" id="accountOrderPagination" aria-label="Order archive pages"></nav></footer>
     </section>
     <section class="panel" aria-labelledby="paymentHistoryTitle">
       <header class="panel-header">
@@ -167,14 +168,28 @@
   function renderOrderHistory() {
     const query = state.search.trim().toLowerCase();
     const orders = workspace.getOrders().filter(customerMatches).filter((order)=>inPeriod(order.order_date)).filter((order) =>
-      `${order.order_number} ${workspace.getCustomerName(order.customer_id)} ${workspace.getService(order.service_id).service_name}`.toLowerCase().includes(query));
+      `${order.order_number} ${workspace.getCustomerName(order.customer_id)} ${workspace.getService(order.service_id).service_name`.toLowerCase().includes(query))
+      .sort((a,b)=>dates.timestamp(b.order_date)-dates.timestamp(a.order_date)||b.order_id-a.order_id);
     const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE));
     state.orderPage = Math.min(state.orderPage, totalPages);
     const start = (state.orderPage - 1) * PAGE_SIZE;
-    byId('accountOrderRows').innerHTML = workspace.orderTableRows(orders.slice(start, start + PAGE_SIZE), { context: 'history', balance: true });
+    const slice=orders.slice(start,start+PAGE_SIZE);
+    const paidFor=(order)=>workspace.getPayments().filter(payment=>payment.order_id===order.order_id&&payment.payment_status==='Paid').reduce((sum,payment)=>sum+Number(payment.amount_paid),0);
+    const monthLabel=(value)=>{const date=new Date(value);return Number.isNaN(date.getTime())?'Date unavailable':date.toLocaleDateString('en',{month:'long',year:'numeric'});};
+    let previousMonth='';
+    byId('accountOrderRows').innerHTML=slice.map(order=>{
+      const month=monthLabel(order.order_date), service=workspace.getService(order.service_id), paid=paidFor(order), total=Number(order.total_amount), due=Math.max(0,total-paid);
+      const divider=month!==previousMonth?'<div class="tx-archive-month">'+escape(month)+'</div>':'';
+      previousMonth=month;
+      return divider+`<article class="tx-archive-entry" role="listitem">
+        <div class="tx-archive-date"><span class="tx-archive-day">${escape(dates.format(order.order_date))}</span><span class="tx-archive-id">${escape(order.order_number)}</span></div>
+        <div class="tx-archive-main"><h3>${escape(workspace.getCustomerName(order.customer_id))}</h3><p>${escape(service.service_name)} · ${escape(order.order_status||'Status unavailable')}</p><div class="tx-archive-meta"><span>Total <strong>${escape(workspace.money(total))}</strong></span><span>Paid <strong>${escape(workspace.money(paid))}</strong></span>${due>0.005?'<span class="tx-archive-due">Due <strong>'+escape(workspace.money(due))+'</strong></span>':'<span class="tx-archive-settled">Settled</span>'}</div></div>
+        <button type="button" class="secondary-button tx-archive-view" data-history-order="${order.order_id}">View record</button>
+      </article>`;
+    }).join('');
     byId('accountOrderEmpty').classList.toggle('hidden', orders.length > 0);
-    byId('accountOrderResults').textContent = `${orders.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, orders.length)} of ${orders.length} orders`;
-    byId('accountOrderPagination').innerHTML = `<button type="button" class="page-button" data-history-page="${state.orderPage - 1}" aria-label="Previous customer order page" ${state.orderPage === 1 ? 'disabled' : ''}>${workspace.icon('chevron-left')}</button><span>Page ${state.orderPage} of ${totalPages}</span><button type="button" class="page-button" data-history-page="${state.orderPage + 1}" aria-label="Next customer order page" ${state.orderPage === totalPages ? 'disabled' : ''}>${workspace.icon('chevron-right')}</button>`;
+    byId('accountOrderResults').textContent = `${orders.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, orders.length)} of ${orders.length} archived orders`;
+    byId('accountOrderPagination').innerHTML = `<button type="button" class="page-button" data-history-page="${state.orderPage - 1}" aria-label="Previous archive page" ${state.orderPage === 1 ? 'disabled' : ''}>${workspace.icon('chevron-left')}</button><span>Page ${state.orderPage} of ${totalPages}</span><button type="button" class="page-button" data-history-page="${state.orderPage + 1}" aria-label="Next archive page" ${state.orderPage === totalPages ? 'disabled' : ''}>${workspace.icon('chevron-right')}</button>`;
   }
 
   function renderRows() {

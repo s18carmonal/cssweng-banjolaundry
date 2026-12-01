@@ -38,7 +38,9 @@
       </label>
       <p class="demo-caption">Local demo records - changes are saved in this browser.</p>
     </div>
-    <div class="summary-grid summary-grid--three" id="transactionSummary" aria-label="Account summary"></div>
+    <div class="summary-grid summary-grid--three" id="transactionSummary" aria-label="Financial summary"></div>
+    <section class="panel" aria-labelledby="paymentMethodBreakdownTitle"><header class="panel-header"><div class="panel-heading"><h2 id="paymentMethodBreakdownTitle">Payment methods</h2><p>Paid totals by payment method in the selected period.</p></div></header><div id="paymentMethodBreakdown" class="payment-method-breakdown"></div></section>
+    <section class="panel" aria-labelledby="unpaidOrdersTitle"><header class="panel-header"><div class="panel-heading"><h2 id="unpaidOrdersTitle">Outstanding orders</h2><p>Orders with an unpaid balance. Record a payment to reduce the amount due.</p></div></header><div class="table-container"><table class="workspace-table"><thead><tr><th>Order #</th><th>Customer</th><th>Order date</th><th class="amount">Total</th><th class="amount">Paid</th><th class="amount">Remaining</th><th>Action</th></tr></thead><tbody id="unpaidOrderRows"></tbody></table><div id="unpaidOrderEmpty" class="empty-state hidden"><strong>No outstanding orders</strong><p>All orders in this period are paid in full.</p></div></div></section>
       <div class="workspace-toolbar">
         <label class="workspace-search" for="transactionSearch">
           <span class="sr-only">Search order and payment history</span>
@@ -146,23 +148,20 @@
     const payments = records.filter((payment) => payment.payment_status === 'Paid');
     const orders = workspace.getOrders().filter(customerMatches).filter((order)=>inPeriod(order.order_date));
     const paid = payments.reduce((total, payment) => total + Number(payment.amount_paid), 0);
-    const outstanding = orders.reduce((total, order) => {
-      const received = workspace.getPayments().filter((payment)=>payment.payment_status==='Paid').filter((payment) => payment.order_id === order.order_id)
-        .reduce((sum, payment) => sum + Number(payment.amount_paid), 0);
-      return total + Math.max(0, Number(order.total_amount) - received);
-    }, 0);
+    const outstandingOrders=orders.map(order=>{const received=workspace.getPayments().filter(payment=>payment.order_id===order.order_id&&payment.payment_status==='Paid').reduce((sum,payment)=>sum+Number(payment.amount_paid),0);return {order,received,due:Math.max(0,Number(order.total_amount)-received)};}).filter(item=>item.due>0.005);
     const accountLabel = state.customerId ? workspace.getCustomerName(state.customerId) : 'All customer accounts';
     byId('transactionSummary').innerHTML = [
-      { label: 'Payments received', value: workspace.money(paid), note: accountLabel },
-      { label: 'Recorded payments', value: records.length.toLocaleString('en-US'), note: 'Payment records in the selected period' },
-      { label: 'Outstanding balance', value: workspace.money(outstanding), note: 'Balance due on orders placed in this period' }
-    ].map((metric) => `
-      <article class="summary-card">
-        <span class="metric-label">${escape(metric.label)}</span>
-        <strong class="metric-value">${escape(metric.value)}</strong>
-        <p class="metric-note">${escape(metric.note)}</p>
-      </article>
-    `).join('');
+      { label: 'Collected', value: workspace.money(paid), note: accountLabel },
+      { label: 'Payment count', value: payments.length.toLocaleString('en-US'), note: 'Payments marked paid' },
+      { label: 'Outstanding balance', value: workspace.money(outstandingOrders.reduce((sum,item)=>sum+item.due,0)), note: `${outstandingOrders.length} orders with a balance` },
+      { label: 'Refunds', value: workspace.money(records.filter(p=>p.payment_status==='Refunded').reduce((sum,p)=>sum+Number(p.amount_paid),0)), note: 'Recorded refund entries' }
+    ].map(metric=>`<article class="summary-card"><span class="metric-label">${escape(metric.label)}</span><strong class="metric-value">${escape(metric.value)}</strong><p class="metric-note">${escape(metric.note)}</p></article>`).join('');
+    const methods=['Cash','GCash','Card','Bank transfer'];
+    const totals=methods.map(method=>({method,total:payments.filter(p=>p.payment_method===method).reduce((sum,p)=>sum+Number(p.amount_paid),0)}));
+    const max=Math.max(1,...totals.map(item=>item.total));
+    byId('paymentMethodBreakdown').innerHTML=totals.map(item=>`<div class="payment-method-row"><div class="payment-method-label"><span>${escape(item.method)}</span><strong>${escape(workspace.money(item.total))}</strong></div><div class="payment-method-track"><span style="width:${Math.max(0,item.total/max*100)}%"></span></div></div>`).join('');
+    byId('unpaidOrderRows').innerHTML=outstandingOrders.map(({order,received,due})=>`<tr><td class="mono">${escape(order.order_number)}</td><td>${escape(workspace.getCustomerName(order.customer_id))}</td><td>${escape(dates.format(order.order_date))}</td><td class="amount">${escape(workspace.money(order.total_amount))}</td><td class="amount">${escape(workspace.money(received))}</td><td class="amount">${escape(workspace.money(due))}</td><td><button class="secondary-button" type="button" data-collect-order="${order.order_id}">Record payment</button></td></tr>`).join('');
+    byId('unpaidOrderEmpty').classList.toggle('hidden',outstandingOrders.length>0);
   }
 
   function renderOrderHistory() {
@@ -286,6 +285,8 @@
   });
   byId('resetTransactionFilters').addEventListener('click', resetFilters);
   section.addEventListener('click', (event) => {
+    const collectButton=event.target.closest('[data-collect-order]');
+    if(collectButton){workspace.openPayment({orderId:Number(collectButton.dataset.collectOrder)});return;}
     const orderButton = event.target.closest('[data-history-order]');
     if (orderButton) { workspace.openOrder(Number(orderButton.dataset.historyOrder)); return; }
     const orderPage = event.target.closest('[data-history-page]');

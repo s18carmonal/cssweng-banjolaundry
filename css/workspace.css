@@ -311,3 +311,15 @@ a, select, summary { cursor: pointer; }
 #settingsPage .panel-actions { flex-shrink: 0; }
 .danger-text { color: var(--danger); }
 .danger-text:hover { opacity: 0.8; }
+
+/* Keep quick-add customer actions spanning the full form-grid width. */
+#quickAddCustomerFields > .modal-actions {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+#quickAddCustomerFields > .modal-actions > button {
+  flex: 0 0 auto;
+}
